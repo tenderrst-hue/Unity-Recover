@@ -1,4 +1,4 @@
-name: Build Unity-Recover
+name: Build Unity-Recover (Windows)
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  windows-exe:
+  windows:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -27,25 +27,35 @@ jobs:
             throw "unity-recover.zip was not found in the repository root."
           }
           Expand-Archive -LiteralPath "unity-recover.zip" -DestinationPath "source" -Force
-          if (!(Test-Path "source/unity-recover/unity_recover.py")) {
-            throw "unity_recover.py was not found inside unity-recover.zip."
+          if (!(Test-Path "source/unity-recover/gui.py")) {
+            throw "gui.py was not found inside unity-recover.zip."
           }
 
       - name: Check Python source
         run: python -m compileall -q source/unity-recover
 
-      - name: Install packager
-        run: python -m pip install --upgrade pip pyinstaller
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller pywebview pillow
 
-      - name: Build Windows executable
+      - name: Build command-line executable
         shell: pwsh
         working-directory: source/unity-recover
         run: |
-          pyinstaller --noconfirm --clean --onefile --name Unity-Recover --add-data "Il2CppExport.java;." unity_recover.py
+          pyinstaller --noconfirm --clean --onefile --name Unity-Recover-CLI --add-data "Il2CppExport.java;." unity_recover.py
 
-      - name: Upload Windows executable
+      - name: Build desktop GUI executable
+        shell: pwsh
+        working-directory: source/unity-recover
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name Unity-Recover --icon logo.ico --add-data "ui.html;." --add-data "Il2CppExport.java;." --add-data "logo.png;." --collect-all webview --hidden-import webview.platforms.edgechromium gui.py
+
+      - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:
           name: Unity-Recover-Windows-x64
-          path: source/unity-recover/dist/Unity-Recover.exe
+          path: |
+            source/unity-recover/dist/Unity-Recover.exe
+            source/unity-recover/dist/Unity-Recover-CLI.exe
           if-no-files-found: error
